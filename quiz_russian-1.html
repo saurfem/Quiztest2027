@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Пре-тест — русская аудитория</title>
+<style>
+:root { --primary:#2563eb; --bg:#f1f5f9; --text:#334155; }
+* { box-sizing:border-box; }
+body { font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif; background:var(--bg); color:var(--text); line-height:1.6; margin:0; padding:20px; }
+.container { max-width:800px; margin:0 auto; }
+.header { background:white; padding:30px; border-radius:12px; box-shadow:0 4px 6px rgba(0,0,0,.08); margin-bottom:20px; text-align:center; }
+.card { background:white; padding:25px; border-radius:12px; box-shadow:0 2px 4px rgba(0,0,0,.05); margin-bottom:20px; border-left:5px solid var(--primary); }
+h1 { color:#1e293b; margin:0; }
+.warning-box { background:#fee2e2; color:#991b1b; padding:15px; border-radius:8px; margin-top:15px; font-weight:bold; font-size:.9rem; }
+label { display:block; margin-bottom:10px; font-weight:600; font-size:1.1rem; }
+input[type=text],textarea { width:100%; padding:12px; border:1px solid #cbd5e1; border-radius:6px; font-size:1rem; font-family:inherit; }
+textarea { resize:vertical; }
+input:focus,textarea:focus { outline:none; border-color:var(--primary); box-shadow:0 0 0 3px rgba(37,99,235,.1); }
+button { background:var(--primary); color:white; border:0; padding:15px 30px; border-radius:8px; cursor:pointer; width:100%; font-size:1.1rem; font-weight:bold; }
+button:disabled { background:#94a3b8; cursor:wait; }
+.hidden { display:none; }
+.success-card { text-align:center; padding:50px; background:white; border-radius:12px; }
+#status { margin:12px 0; font-weight:600; }
+</style>
+</head>
+<body>
+<div class="container" id="quiz-container">
+  <div class="header">
+    <h1>Пре-тест — русская аудитория</h1>
+    <div class="warning-box">ВНИМАНИЕ: если страница станет скрытой (например, при переключении вкладки), ответы текущей попытки будут сброшены. Звонок или уведомление тоже могут вызвать сброс.</div>
+  </div>
+  <form id="quiz-form">
+    <div class="card">
+      <label for="user_name">Ваша фамилия и имя:</label>
+      <input type="text" id="user_name" name="user_name" placeholder="Введите фамилию и имя..." required>
+    </div>
+    <div id="questions-placeholder"></div>
+    <div id="status" role="status"></div>
+    <button type="submit" id="submit-btn">Завершить и отправить ответы</button>
+  </form>
+</div>
+<div class="container hidden" id="success-msg">
+  <div class="success-card">
+    <h1 style="color:#059669">Отправлено! ✅</h1>
+    <p>Ответы отправлены в Google Таблицу.</p>
+  </div>
+</div>
+<iframe name="google-result-frame" id="google-result-frame" class="hidden" title="Результат отправки"></iframe>
+<script>
+/*
+  ВАЖНО: вставьте сюда URL веб-приложения Google Apps Script,
+  который заканчивается на /exec. Ссылка на саму таблицу не подходит.
+*/
+const GOOGLE_SCRIPT_URL = 'ВСТАВЬТЕ_URL_APPS_SCRIPT_EXEC';
+const LANGUAGE = "Русский";
+const questions = ["Расшифруйте аббревиатуру Y-PEER. Что это значит?", "В чем заключаются преимущества принципа «равный — равному»?", "Какую роль играет UNFPA в развитии Y-PEER?", "В чем разница между репродуктивным и сексуальным здоровьем?", "Что такое репродуктивная система?", "Какие органы входят в женскую репродуктивную систему?", "Какие органы входят в мужскую репродуктивную систему?", "Какие существуют сексуально-репродуктивные права?", "Что такое пубертат?", "Что такое поллюция?", "Что такое менструация?", "Назовите первичные половые признаки.", "Назовите вторичные половые признаки.", "Что такое ИППП и какие виды вы знаете?", "Какой вид ИППП не излечивается полностью и может переходить в ремиссию?", "Расшифруйте правило 4B.", "Что такое ВИЧ и как он передается?", "Может ли ВИЧ передаться через укус комара?", "Что такое период окна?", "Что такое контрацепция?", "Является ли аборт методом контрацепции? Почему?", "Что такое индекс Перля?", "Два презерватива — это двойная защита?", "Что такое гендер и пол? В чем их отличия?", "Что такое сексуальная ориентация и на какие виды она делится?", "Что такое феминизм?", "Кто виноват в насилии? Почему?", "Что такое треугольник Карпмана?", "Опишите цикл насилия.", "Что такое здоровье?", "Какие факторы влияют на здоровье?", "Что такое ПАВ?", "Какие бывают аддикции (зависимости)?", "Какие энергайзеры для тренингов вы знаете?", "Какие универсальные упражнения можно интегрировать в любой тренинг?", "Какими будут ваши первые действия, если аудитория отвлекается или шумит во время тренинга?"];
+const form = document.getElementById('quiz-form');
+const placeholder = document.getElementById('questions-placeholder');
+const button = document.getElementById('submit-btn');
+const statusBox = document.getElementById('status');
+const frame = document.getElementById('google-result-frame');
+
+questions.forEach((question, index) => {
+  const card = document.createElement('div');
+  card.className = 'card';
+  const label = document.createElement('label');
+  label.htmlFor = 'q' + (index + 1);
+  label.textContent = (index + 1) + '. ' + question;
+  const area = document.createElement('textarea');
+  area.id = 'q' + (index + 1);
+  area.name = 'q' + (index + 1);
+  area.rows = 3;
+  area.placeholder = "Ваш ответ...";
+  area.required = true;
+  card.append(label, area);
+  placeholder.appendChild(card);
+});
+
+// Сброс при скрытии страницы/переключении вкладки.
+// Внимание: звонки, уведомления и блокировка экрана тоже могут скрыть страницу.
+let submitted = false;
+let sending = false;
+let initialFrameLoad = true;
+
+function clearAnswers() {
+  form.reset();
+  sessionStorage.clear();
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && !submitted && !sending) {
+    clearAnswers();
+    statusBox.textContent = "Страница скрыта — ответы сброшены.";
+  }
+});
+
+window.addEventListener('pagehide', () => {
+  if (!submitted && !sending) clearAnswers();
+});
+
+// Отправка через обычную HTML-форму в iframe — не требует fetch/no-cors.
+frame.addEventListener('load', () => {
+  if (initialFrameLoad) {
+    initialFrameLoad = false;
+    return;
+  }
+  if (!sending) return;
+  submitted = true;
+  sending = false;
+  sessionStorage.clear();
+  document.getElementById('quiz-container').classList.add('hidden');
+  document.getElementById('success-msg').classList.remove('hidden');
+  window.scrollTo(0, 0);
+});
+
+form.addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (!form.reportValidity() || sending) return;
+
+  if (GOOGLE_SCRIPT_URL.includes('ВСТАВЬТЕ_')) {
+    statusBox.textContent = "Сначала вставьте URL Google Apps Script, заканчивающийся на /exec.";
+    return;
+  }
+
+  sending = true;
+  button.disabled = true;
+  button.textContent = "Отправка...";
+  statusBox.textContent = '';
+
+  const postForm = document.createElement('form');
+  postForm.method = 'POST';
+  postForm.action = GOOGLE_SCRIPT_URL;
+  postForm.target = 'google-result-frame';
+
+  const values = {
+    user_name: document.getElementById('user_name').value.trim(),
+    language: LANGUAGE
+  };
+  questions.forEach((_, i) => values['q' + (i + 1)] = document.getElementById('q' + (i + 1)).value.trim());
+
+  Object.entries(values).forEach(([name, value]) => {
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = name;
+    input.value = value;
+    postForm.appendChild(input);
+  });
+  document.body.appendChild(postForm);
+  postForm.submit();
+  postForm.remove();
+
+  // Timeout: iframe load can be blocked or delayed. Do not claim confirmed success.
+  setTimeout(() => {
+    if (sending) {
+      sending = false;
+      button.disabled = false;
+      button.textContent = "Завершить и отправить ответы";
+      statusBox.textContent = "Не удалось подтвердить отправку. Попросите организатора проверить таблицу перед повторной отправкой.";
+    }
+  }, 20000);
+});
+</script>
+</body>
+</html>
